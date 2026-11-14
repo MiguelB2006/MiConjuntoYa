@@ -35,6 +35,7 @@ export default function Sidebar({ menuAbierto }) {
         <Link to="/visitantes" className={getEstiloEnlace("/visitantes")}>
           <Users size={20} /> Visitantes
         </Link>
+
         <Link to="/pqrs" className={getEstiloEnlace("/pqrs")}>
           <MessageSquare size={20} /> PQRS / Quejas
         </Link>
