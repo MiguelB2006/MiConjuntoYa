@@ -25,6 +25,16 @@ public class AlertaCorrespondenciaService {
     }
 
     public AlertaCorrespondencia guardarAlerta(AlertaCorrespondencia alerta) {
+        if (alerta.getLeida() == null) {
+            alerta.setLeida(false);
+        }
+        return alertaCorrespondenciaRepository.save(alerta);
+    }
+
+    public AlertaCorrespondencia marcarComoEntregada(Long id) {
+        AlertaCorrespondencia alerta = alertaCorrespondenciaRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Alerta no encontrada con id: " + id));
+        alerta.setLeida(true);
         return alertaCorrespondenciaRepository.save(alerta);
     }
 

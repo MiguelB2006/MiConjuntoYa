@@ -1,13 +1,36 @@
+import { useCallback, useEffect, useState } from "react";
 import { Users, MessageSquare, Calendar, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import StatCard from "../../components/shared/StatCard";
 import VisitorList from "../../components/admin/VisitorList";
 import PQRSList from "../../components/admin/PQRSList";
+import ReservasActivasList from "../../components/admin/ReservasActivasList";
+import visitanteService from "../../services/visitanteService.jsx";
 
 export default function Dashboard() {
+  const [totalVisitantes, setTotalVisitantes] = useState(0);
+  const [totalPqrs, setTotalPqrs] = useState(0);
+  const [totalReservas, setTotalReservas] = useState(0);
+
+  useEffect(() => {
+    visitanteService
+      .obtenerVisitas()
+      .then((data) => {
+        if (Array.isArray(data)) setTotalVisitantes(data.length);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handlePqrsCountChange = useCallback((cantidad) => {
+    setTotalPqrs(cantidad);
+  }, []);
+
+  const handleReservasCountChange = useCallback((cantidad) => {
+    setTotalReservas(cantidad);
+  }, []);
+
   return (
     <div className="flex-1 overflow-y-auto p-6 lg:p-10 scroll-smooth">
-      {/* Bienvenida y Botones Rápidos */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10">
         <div>
           <h2 className="text-2xl lg:text-3xl font-bold text-slate-800">
@@ -32,34 +55,37 @@ export default function Dashboard() {
           </Link>
         </div>
       </div>
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
         <StatCard
           titulo="Visitantes Hoy"
-          valor="24"
+          valor={String(totalVisitantes)}
           icono={<Users size={28} />}
           bgColor="bg-blue-100"
           textColor="text-blue-600"
         />
         <StatCard
           titulo="Quejas (PQRS)"
-          valor="5"
+          valor={String(totalPqrs)}
           icono={<MessageSquare size={28} />}
           bgColor="bg-rose-100"
           textColor="text-rose-600"
         />
         <StatCard
           titulo="Reservas"
-          valor="3"
+          valor={String(totalReservas)}
           icono={<Calendar size={28} />}
           bgColor="bg-amber-100"
           textColor="text-amber-600"
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
         <VisitorList />
-        <PQRSList />
+        <PQRSList onTotalChange={handlePqrsCountChange} />
       </div>
+
+      <ReservasActivasList onCountChange={handleReservasCountChange} />
     </div>
   );
 }

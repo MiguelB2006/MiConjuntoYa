@@ -5,6 +5,8 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "visitantes")
 @Data
@@ -24,10 +26,13 @@ public class Visita {
     private String tipo; // Familiar, Servicio, Visita, Mantenimiento
 
     @Column(name = "fecha_ingreso")
-    private String fechaIngreso;
+    private LocalDateTime fechaIngreso;
 
     @Column(name = "fecha_salida")
-    private String fechaSalida;
+    private LocalDateTime fechaSalida;
 
-    private String estado; // En conjunto, Salió
+    private String estado; // Programada, En conjunto, Salió
+
+    @Column(name = "visible_admin", nullable = false)
+    private Boolean visibleAdmin = true;
 }

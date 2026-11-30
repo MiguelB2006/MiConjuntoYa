@@ -1,28 +1,59 @@
+import { useEffect, useState } from "react";
 import { Megaphone, AlertCircle, Clock } from "lucide-react";
-import { useState } from "react";
+
+const API_COMUNICADOS = "http://localhost:8080/api/comunicados";
+
+function esUrgente(item) {
+  if (typeof item?.urgente === "boolean") return item.urgente;
+  const valor = String(
+    item?.importancia || item?.prioridad || item?.nivel || "",
+  ).toLowerCase();
+  return valor.includes("urgent") || valor.includes("alta");
+}
+
+function formatearFecha(valor) {
+  if (!valor) return "Reciente";
+  const d = new Date(valor);
+  if (Number.isNaN(d.getTime())) return String(valor);
+  return d.toLocaleString("es-CO", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export default function ComunicadosResidente() {
-  const [comunicados] = useState([
-    {
-      id: 1,
-      titulo: "Mantenimiento de Ascensores",
-      mensaje:
-        "Mañana de 8:00 AM a 12:00 PM la Torre 2 no tendrá servicio por mantenimiento preventivo.",
-      fecha: "Hoy, 10:00 AM",
-      prioridad: "Alta",
-    },
-    {
-      id: 2,
-      titulo: "Asamblea General",
-      mensaje:
-        "Recordamos que este sábado tendremos asamblea general ordinaria en el salón comunal.",
-      fecha: "Ayer, 04:30 PM",
-      prioridad: "Normal",
-    },
-  ]);
+  const [comunicados, setComunicados] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const cargarComunicados = async () => {
+      try {
+        setCargando(true);
+        setError(null);
+        const res = await fetch(API_COMUNICADOS);
+        if (!res.ok) {
+          throw new Error("No se pudieron cargar los comunicados.");
+        }
+        const data = await res.json();
+        const lista = Array.isArray(data) ? data : [];
+        lista.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+        setComunicados(lista);
+      } catch (err) {
+        console.error("Error cargando comunicados:", err);
+        setError("No se pudieron cargar los comunicados del conjunto.");
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    cargarComunicados();
+  }, []);
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 lg:p-10 bg-slate-50 scroll-smooth h-full">
+    <div className="flex-1 overflow-y-auto p-6 lg:p-10 bg-slate-50 h-full">
       <div className="mb-8">
         <h2 className="text-2xl lg:text-3xl font-bold text-slate-800">
           Muro de Comunicados
@@ -32,42 +63,78 @@ export default function ComunicadosResidente() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {comunicados.map((comunicado) => (
-          <div
-            key={comunicado.id}
-            className={`p-6 border rounded-2xl shadow-sm transition-all hover:shadow-md ${comunicado.prioridad === "Alta" ? "bg-white border-rose-200" : "bg-white border-slate-200"}`}
-          >
-            <div className="flex items-start gap-4 mb-4">
+      {error && (
+        <div className="mb-6 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
+          {error}
+        </div>
+      )}
+
+      {cargando ? (
+        <p className="text-sm text-slate-400">Cargando comunicados...</p>
+      ) : comunicados.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400 text-sm">
+          No hay comunicados publicados por el momento.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {comunicados.map((item) => {
+            const urgente = esUrgente(item);
+            const cuerpo =
+              item.mensaje || item.contenido || item.descripcion || "";
+            const fechaTexto = formatearFecha(
+              item.fechaCreacion ||
+                item.fechaPublicacion ||
+                item.fecha_creacion ||
+                item.fecha,
+            );
+
+            return (
               <div
-                className={`w-12 h-12 rounded-full shrink-0 flex items-center justify-center ${comunicado.prioridad === "Alta" ? "bg-rose-100 text-rose-600" : "bg-indigo-100 text-indigo-600"}`}
+                key={item.id}
+                className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between gap-5"
               >
-                {comunicado.prioridad === "Alta" ? (
-                  <AlertCircle size={24} />
-                ) : (
-                  <Megaphone size={24} />
-                )}
+                <div className="flex items-start gap-4">
+                  <div
+                    className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                      urgente
+                        ? "bg-rose-50 text-rose-600 border border-rose-200"
+                        : "bg-indigo-50 text-indigo-600 border border-indigo-200"
+                    }`}
+                  >
+                    {urgente ? (
+                      <AlertCircle size={20} />
+                    ) : (
+                      <Megaphone size={20} />
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-bold text-base text-slate-800">
+                        {item.titulo || "Comunicado"}
+                      </h3>
+                      {urgente && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wide bg-rose-100 text-rose-700">
+                          URGENTE
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-sm text-slate-600 mt-3 leading-relaxed whitespace-pre-line">
+                      {cuerpo}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium pt-2">
+                  <Clock size={14} />
+                  <span>{fechaTexto}</span>
+                </div>
               </div>
-              <div>
-                <h3 className="font-bold text-lg text-slate-800 leading-tight">
-                  {comunicado.titulo}
-                </h3>
-                {comunicado.prioridad === "Alta" && (
-                  <span className="inline-block mt-1 text-[10px] uppercase tracking-wider font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">
-                    Urgente
-                  </span>
-                )}
-              </div>
-            </div>
-            <p className="text-slate-600 mb-6 leading-relaxed">
-              {comunicado.mensaje}
-            </p>
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-400 pt-4 border-t border-slate-100">
-              <Clock size={16} /> {comunicado.fecha}
-            </div>
-          </div>
-        ))}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

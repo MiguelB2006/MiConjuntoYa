@@ -46,7 +46,10 @@ export default function ListaComunicados({ comunicados, onEliminar }) {
                   {comunicado.mensaje}
                 </p>
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
-                  <Clock size={14} /> Publicado: {comunicado.fecha}
+                  <Clock size={14} /> Publicado:{" "}
+                  {comunicado.fechaPublicacion ||
+                    comunicado.fecha ||
+                    "Sin fecha"}
                 </div>
               </div>
 

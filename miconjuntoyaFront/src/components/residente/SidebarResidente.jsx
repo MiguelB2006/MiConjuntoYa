@@ -1,67 +1,82 @@
-import { Home, Users, Calendar, MessageSquare, Megaphone } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import {
+  Home,
+  Users,
+  Calendar,
+  MessageSquare,
+  Megaphone,
+  Bell,
+} from "lucide-react";
 
-export default function SidebarResidente({ menuAbierto }) {
+export default function SidebarResidente({ menuAbierto, residente }) {
   const location = useLocation();
 
-  const getEstiloEnlace = (ruta) => {
-    return location.pathname === ruta
-      ? "flex items-center gap-3 px-4 py-3 bg-indigo-800/80 rounded-xl font-medium border-l-4 border-emerald-400 shadow-md text-white"
-      : "flex items-center gap-3 px-4 py-3 hover:bg-indigo-800 rounded-xl transition-colors text-indigo-200 hover:text-white";
-  };
+  const nombre = residente?.nombre || "Residente";
+  const torre = residente?.torre || "Sin torre";
+  const apartamento = residente?.apartamento || "Sin apto";
+  const inicial = nombre.trim().charAt(0).toUpperCase() || "R";
+
+  const items = [
+    { to: "/residente", label: "Mi Apartamento", icon: Home },
+    { to: "/residente/visitas", label: "Mis Visitas", icon: Users },
+    { to: "/residente/reservas", label: "Mis Reservas", icon: Calendar },
+    { to: "/residente/pqrs", label: "Mis PQRS", icon: MessageSquare },
+    { to: "/residente/comunicados", label: "Comunicados", icon: Megaphone },
+    { to: "/residente/alertas", label: "Mis Alertas", icon: Bell },
+  ];
 
   return (
     <aside
-      className={`bg-slate-900 text-white flex-col transition-all duration-300 ${
-        menuAbierto ? "flex w-64" : "hidden"
-      }`}
+      className={`${
+        menuAbierto ? "w-64" : "w-20"
+      } h-screen bg-[#0b1120] text-slate-300 flex flex-col justify-between transition-all duration-200 shrink-0`}
     >
-      <div className="h-20 flex items-center justify-center border-b border-slate-800">
-        <h1 className="text-3xl font-extrabold tracking-tight">
-          MiConjunto<span className="text-emerald-400">Ya</span>
-        </h1>
+      <div className="p-4 space-y-6">
+        <div className="px-2 pt-1">
+          <span className="text-xl font-extrabold tracking-tight text-white">
+            MiConjunto<span className="text-indigo-400">Ya</span>
+          </span>
+        </div>
+
+        <nav className="space-y-1">
+          {items.map(({ to, label, icon: Icon }) => {
+            const activo =
+              to === "/residente"
+                ? location.pathname === "/residente" ||
+                  location.pathname === "/residente/"
+                : location.pathname.startsWith(to);
+
+            return (
+              <Link
+                key={to}
+                to={to}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  activo
+                    ? "bg-indigo-600 text-white"
+                    : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
+                }`}
+              >
+                <Icon size={18} className="shrink-0" />
+                {menuAbierto && <span className="truncate">{label}</span>}
+              </Link>
+            );
+          })}
+        </nav>
       </div>
 
-      <nav className="flex-1 px-4 py-8 space-y-3 overflow-y-auto">
-        <Link to="/residente" className={getEstiloEnlace("/residente")}>
-          <Home size={20} /> Mi Apartamento
-        </Link>
-        <Link
-          to="/residente/visitas"
-          className={getEstiloEnlace("/residente/visitas")}
-        >
-          <Users size={20} /> Mis Visitas
-        </Link>
-        <Link
-          to="/residente/reservas"
-          className={getEstiloEnlace("/residente/reservas")}
-        >
-          <Calendar size={20} /> Mis Reservas
-        </Link>
-        <Link
-          to="/residente/pqrs"
-          className={getEstiloEnlace("/residente/pqrs")}
-        >
-          <MessageSquare size={20} /> Mis PQRS
-        </Link>
-        <Link
-          to="/residente/comunicados"
-          className={getEstiloEnlace("/residente/comunicados")}
-        >
-          <Megaphone size={20} /> Comunicados
-        </Link>
-      </nav>
-
-      <div className="p-4 border-t border-slate-800">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-teal-500 flex items-center justify-center text-white font-bold shadow-lg">
-            G
-          </div>
-          <div>
-            <p className="text-sm font-bold">Familia Gómez</p>
-            <p className="text-xs text-slate-400">Apto 304 - Torre 2</p>
-          </div>
+      {/* Pie inferior con datos del residente autenticado */}
+      <div className="p-4 border-t border-slate-800/80 flex items-center gap-3">
+        <div className="w-9 h-9 rounded-full bg-indigo-600 text-white font-bold text-sm flex items-center justify-center shrink-0">
+          {inicial}
         </div>
+        {menuAbierto && (
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-white truncate">{nombre}</p>
+            <p className="text-[11px] text-slate-400 truncate">
+              Apto {apartamento} - {torre}
+            </p>
+          </div>
+        )}
       </div>
     </aside>
   );

@@ -1,9 +1,9 @@
 package com.miconjuntoya.miconjuntoya.model;
 
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.AllArgsConstructor;
 
 @Entity
 @Table(name = "pqrs")

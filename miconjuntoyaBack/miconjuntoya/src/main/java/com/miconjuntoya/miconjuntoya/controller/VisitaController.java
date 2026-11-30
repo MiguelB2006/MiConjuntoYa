@@ -32,7 +32,20 @@ public class VisitaController {
         if (visita.getEstado() == null) {
             visita.setEstado("En conjunto");
         }
+        if (visita.getVisibleAdmin() == null) {
+            visita.setVisibleAdmin(true);
+        }
         return visitaService.guardarVisita(visita);
+    }
+
+    @PutMapping("/{id}/salida")
+    public Visita marcarSalida(@PathVariable Long id) {
+        return visitaService.marcarSalida(id);
+    }
+
+    @PutMapping("/{id}/ocultar-admin")
+    public Visita ocultarParaAdmin(@PathVariable Long id) {
+        return visitaService.ocultarParaAdmin(id);
     }
 
     @DeleteMapping("/{id}")

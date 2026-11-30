@@ -1,81 +1,128 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import visitanteService from "../../services/visitanteService.jsx";
 
-const visitantesRecientes = [
-  {
-    id: 1,
-    nombre: "Carlos Ramírez",
-    tipo: "Familiar",
-    apto: "304",
-    hora: "10:30 AM",
-    estado: "En conjunto",
-  },
-  {
-    id: 2,
-    nombre: "Domicilios Rapidos",
-    tipo: "Servicio",
-    apto: "512",
-    hora: "11:15 AM",
-    estado: "Salió",
-  },
-  {
-    id: 3,
-    nombre: "Ana Gómez",
-    tipo: "Visita",
-    apto: "102",
-    hora: "01:45 PM",
-    estado: "En conjunto",
-  },
-];
+function formatearHora(valor) {
+  if (!valor) return "--:--";
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) {
+    return String(valor).slice(11, 16) || String(valor);
+  }
+  return fecha.toLocaleTimeString("es-CO", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export default function VisitorList() {
+  const [visitantes, setVisitantes] = useState([]);
+  const [cargando, setCargando] = useState(true);
+
+  useEffect(() => {
+    const cargar = async () => {
+      try {
+        setCargando(true);
+        const data = await visitanteService.obtenerVisitas();
+        const lista = Array.isArray(data) ? data : [];
+
+        const ordenados = [...lista].sort((a, b) => {
+          const fa = new Date(a.fechaIngreso || a.ingreso || 0).getTime();
+          const fb = new Date(b.fechaIngreso || b.ingreso || 0).getTime();
+          if (fb !== fa) return fb - fa;
+          return Number(b.id || 0) - Number(a.id || 0);
+        });
+
+        // Máximo 5 registros en el panel del Dashboard
+        setVisitantes(ordenados.slice(0, 5));
+      } catch (err) {
+        console.error("Error cargando últimos ingresos:", err);
+        setVisitantes([]);
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    cargar();
+  }, []);
+
+  const obtenerSubtitulo = (v) => {
+    const partes = [];
+    if (v.usuario?.apartamento || v.usuario?.apto) {
+      partes.push(`Apto ${v.usuario.apartamento || v.usuario.apto}`);
+    } else if (v.usuario?.torre) {
+      partes.push(`Torre ${v.usuario.torre}`);
+    }
+    if (v.tipo) partes.push(v.tipo);
+    return partes.join(" · ") || "Visita";
+  };
+
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-      <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="flex items-center justify-between mb-4">
         <h3 className="font-bold text-lg text-slate-800">Últimos Ingresos</h3>
-        {/* Aquí se cambia el <a> por el <Link> */}
         <Link
           to="/visitantes"
-          className="text-sm text-indigo-600 font-semibold hover:underline"
+          className="text-sm font-bold text-indigo-600 hover:underline"
         >
           Ver todos
         </Link>
       </div>
-      <div className="p-5">
-        <div className="space-y-4">
-          {visitantesRecientes.map((visita) => (
-            <div
-              key={visita.id}
-              className="flex justify-between items-center p-3 hover:bg-slate-50 rounded-xl transition-colors border border-transparent hover:border-slate-100"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold">
-                  {visita.nombre.charAt(0)}
+
+      {cargando ? (
+        <p className="text-sm text-slate-400 py-6 text-center">
+          Cargando últimos ingresos...
+        </p>
+      ) : visitantes.length === 0 ? (
+        <p className="text-sm text-slate-400 py-6 text-center">
+          No hay ingresos registrados aún.
+        </p>
+      ) : (
+        <div className="divide-y divide-slate-100">
+          {visitantes.map((v) => {
+            const enConjunto = v.estado === "En conjunto";
+            const inicial = String(v.nombre || "V")
+              .trim()
+              .charAt(0)
+              .toUpperCase();
+
+            return (
+              <div
+                key={v.id}
+                className="py-3 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 font-bold text-sm flex items-center justify-center shrink-0">
+                    {inicial}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-slate-800 truncate">
+                      {v.nombre}
+                    </p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {obtenerSubtitulo(v)}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-bold text-slate-700">{visita.nombre}</p>
-                  <p className="text-xs text-slate-500 font-medium">
-                    Apto {visita.apto} - {visita.tipo}
+
+                <div className="text-right shrink-0">
+                  <p className="text-xs font-semibold text-slate-500">
+                    {formatearHora(v.fechaIngreso || v.ingreso)}
                   </p>
+                  <span
+                    className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                      enConjunto
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {v.estado || "En conjunto"}
+                  </span>
                 </div>
               </div>
-              <div className="text-right">
-                <p className="text-sm font-bold text-slate-700">
-                  {visita.hora}
-                </p>
-                <span
-                  className={`text-xs px-2 py-1 rounded-md font-bold inline-block mt-1 ${
-                    visita.estado === "En conjunto"
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  {visita.estado}
-                </span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
-      </div>
+      )}
     </div>
   );
 }

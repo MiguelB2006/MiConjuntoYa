@@ -1,231 +1,276 @@
-import {
-  UserPlus,
-  Clock,
-  CheckCircle,
-  LogOut,
-  ShieldCheck,
-  Trash2,
-} from "lucide-react";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { UserPlus, ShieldCheck, Clock } from "lucide-react";
 
-export default function MisVisitas() {
-  // Estado principal con LocalStorage para el prototipo
-  const [visitas, setVisitas] = useState(() => {
-    const visitasGuardadas = localStorage.getItem("mis-visitas");
-    if (visitasGuardadas) {
-      return JSON.parse(visitasGuardadas);
-    }
-    return [
-      {
-        id: 1,
-        nombre: "Carlos Gómez",
-        tipo: "Familiar / Amigo",
-        fecha: "Hoy, 02:00 PM",
-        estado: "Programada", // Cambiado de "Esperando" a "Programada"
-      },
-      {
-        id: 2,
-        nombre: "Técnico de Claro",
-        tipo: "Servicio Técnico",
-        fecha: "Hoy, 10:00 AM",
-        estado: "En conjunto",
-      },
-    ];
-  });
+const API_VISITAS = "http://localhost:8080/api/visitas";
 
+function obtenerFechaHoraLocalISO() {
+  const ahora = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${ahora.getFullYear()}-${pad(ahora.getMonth() + 1)}-${pad(
+    ahora.getDate(),
+  )}T${pad(ahora.getHours())}:${pad(ahora.getMinutes())}:${pad(
+    ahora.getSeconds(),
+  )}`;
+}
+
+export default function MisVisitas({ residente }) {
+  const [visitas, setVisitas] = useState([]);
   const [nombre, setNombre] = useState("");
-  const [tipo, setTipo] = useState("Familiar / Amigo");
-  const [fecha, setFecha] = useState("");
+  const [tipo, setTipo] = useState("Familiar");
+  const [fechaIngreso, setFechaIngreso] = useState("");
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+  const [mensaje, setMensaje] = useState(null);
+
+  const cargarMisVisitas = async () => {
+    setCargando(true);
+    try {
+      const res = await fetch(API_VISITAS);
+      if (!res.ok) throw new Error("No se pudieron cargar las visitas");
+      const data = await res.json();
+
+      const filtradas = Array.isArray(data)
+        ? data.filter((v) => {
+            if (residente?.id && v.usuario?.id != null) {
+              return Number(v.usuario.id) === Number(residente.id);
+            }
+            return false;
+          })
+        : [];
+
+      filtradas.sort((a, b) => (b.id || 0) - (a.id || 0));
+      setVisitas(filtradas);
+    } catch (err) {
+      console.error(err);
+      setMensaje({
+        tipo: "error",
+        texto: "Error al cargar el historial de visitas.",
+      });
+    } finally {
+      setCargando(false);
+    }
+  };
 
   useEffect(() => {
-    localStorage.setItem("mis-visitas", JSON.stringify(visitas));
-  }, [visitas]);
+    if (!residente?.id) {
+      setCargando(false);
+      return;
+    }
+    cargarMisVisitas();
+  }, [residente?.id]);
 
-  const handleAutorizar = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!nombre.trim() || !fecha) return;
+    setMensaje(null);
 
-    const fechaFormateada = new Date(fecha).toLocaleString("es-CO", {
+    if (!residente?.id) {
+      setMensaje({
+        tipo: "error",
+        texto: "No se encontró la sesión del residente.",
+      });
+      return;
+    }
+
+    if (!nombre.trim()) {
+      setMensaje({
+        tipo: "error",
+        texto: "Ingresa el nombre completo del visitante.",
+      });
+      return;
+    }
+
+    setGuardando(true);
+    try {
+      const fechaFormateada = fechaIngreso
+        ? fechaIngreso.length === 16
+          ? `${fechaIngreso}:00`
+          : fechaIngreso
+        : obtenerFechaHoraLocalISO();
+
+      const nuevaVisita = {
+        usuario: { id: residente.id },
+        nombre: nombre.trim(),
+        tipo,
+        fechaIngreso: fechaFormateada,
+        estado: "Programada",
+      };
+
+      const res = await fetch(API_VISITAS, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nuevaVisita),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.message || "No se pudo registrar la visita.");
+      }
+
+      setNombre("");
+      setTipo("Familiar");
+      setFechaIngreso("");
+      setMensaje({
+        tipo: "ok",
+        texto: "Visita pre-autorizada y enviada a portería / administración.",
+      });
+
+      await cargarMisVisitas();
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: err.message });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const formatearFecha = (valor) => {
+    if (!valor) return "Sin fecha";
+    const d = new Date(valor);
+    if (Number.isNaN(d.getTime())) return valor;
+    return d.toLocaleString("es-CO", {
+      day: "2-digit",
       month: "short",
-      day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
-      hour12: true,
     });
-
-    const nuevaVisita = {
-      id: Date.now(),
-      nombre: nombre,
-      tipo: tipo,
-      fecha: fechaFormateada,
-      estado: "Programada", // Entra directamente como programada/autorizada
-    };
-
-    setVisitas([nuevaVisita, ...visitas]);
-    setNombre("");
-    setTipo("Familiar / Amigo");
-    setFecha("");
-  };
-
-  const handleEliminar = (id) => {
-    const visitasActualizadas = visitas.filter((visita) => visita.id !== id);
-    setVisitas(visitasActualizadas);
-  };
-
-  const getEstadoBadge = (estado) => {
-    switch (estado) {
-      case "Programada":
-        return "bg-blue-100 text-blue-700 border-blue-200";
-      case "En conjunto":
-        return "bg-emerald-100 text-emerald-700 border-emerald-200";
-      case "Salió":
-        return "bg-slate-100 text-slate-600 border-slate-200";
-      default:
-        return "bg-slate-100 text-slate-600";
-    }
-  };
-
-  const getEstadoIcon = (estado) => {
-    switch (estado) {
-      case "Programada":
-        return <Clock size={14} />;
-      case "En conjunto":
-        return <CheckCircle size={14} />;
-      case "Salió":
-        return <LogOut size={14} />;
-      default:
-        return <Clock size={14} />;
-    }
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 lg:p-10 bg-slate-50 h-full">
-      <div className="mb-8">
-        <h2 className="text-2xl lg:text-3xl font-bold text-slate-800">
-          Mis Visitas
-        </h2>
-        <p className="text-slate-500 mt-1">
+    <div className="flex-1 overflow-y-auto p-6 space-y-6">
+      <div>
+        <h1 className="text-2xl font-extrabold text-slate-800">Mis Visitas</h1>
+        <p className="text-sm text-slate-500">
           Registra con anticipación tus visitantes para agilizar su ingreso en
           portería.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-        <div className="xl:col-span-1">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-            <h3 className="font-bold text-lg text-slate-800 mb-5 flex items-center gap-2">
-              <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
-                <UserPlus size={20} />
-              </div>
-              Registrar Visita
-            </h3>
-
-            <form className="space-y-4" onSubmit={handleAutorizar}>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">
-                  Nombre Completo
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Ej. Juan Pérez"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">
-                  Tipo de Visita
-                </label>
-                <select
-                  value={tipo}
-                  onChange={(e) => setTipo(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-sm text-slate-700"
-                >
-                  <option value="Familiar / Amigo">Familiar / Amigo</option>
-                  <option value="Domicilio / Paquete">
-                    Domicilio / Paquete
-                  </option>
-                  <option value="Servicio Técnico">Servicio Técnico</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">
-                  Fecha y Hora de Llegada
-                </label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={fecha}
-                  onChange={(e) => setFecha(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-sm text-slate-700"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full mt-4 flex justify-center items-center gap-2 px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition-all shadow-md"
-              >
-                <ShieldCheck size={18} /> Pre-autorizar Ingreso
-              </button>
-            </form>
-          </div>
+      <form
+        onSubmit={handleSubmit}
+        className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 max-w-4xl"
+      >
+        <div className="flex items-center gap-2 font-bold text-slate-800">
+          <UserPlus size={18} className="text-indigo-600" />
+          <span>Registrar Visita</span>
         </div>
 
-        <div className="xl:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-            <h3 className="font-bold text-lg text-slate-800">
-              Historial de Autorizaciones
-            </h3>
+        {mensaje && (
+          <div
+            className={`px-4 py-2.5 rounded-xl text-sm font-medium ${
+              mensaje.tipo === "ok"
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "bg-rose-50 text-rose-700 border border-rose-200"
+            }`}
+          >
+            {mensaje.texto}
           </div>
+        )}
 
-          <div className="p-5 space-y-4">
-            {visitas.length === 0 ? (
-              <p className="text-center text-slate-500 py-4">
-                No tienes visitas registradas.
-              </p>
-            ) : (
-              visitas.map((visita) => (
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1.5">
+            Nombre Completo
+          </label>
+          <input
+            type="text"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            placeholder="Ej. Juan Pérez"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            required
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1.5">
+            Tipo de Visita
+          </label>
+          <select
+            value={tipo}
+            onChange={(e) => setTipo(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          >
+            <option value="Familiar">Familiar</option>
+            <option value="Visita">Visita / Amigo</option>
+            <option value="Servicio">Servicio / Domicilio</option>
+            <option value="Mantenimiento">Mantenimiento</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1.5">
+            Fecha y Hora de Llegada
+          </label>
+          <input
+            type="datetime-local"
+            value={fechaIngreso}
+            onChange={(e) => setFechaIngreso(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={guardando}
+          className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+        >
+          <ShieldCheck size={18} />
+          <span>{guardando ? "Registrando..." : "Pre-autorizar Ingreso"}</span>
+        </button>
+      </form>
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 max-w-4xl">
+        <h2 className="font-bold text-slate-800">
+          Historial de Autorizaciones
+        </h2>
+
+        {cargando ? (
+          <p className="text-sm text-slate-400">Cargando autorizaciones...</p>
+        ) : visitas.length === 0 ? (
+          <p className="text-sm text-slate-400">
+            Aún no has registrado visitas.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {visitas.map((visita) => {
+              const enConjunto = visita.estado === "En conjunto";
+              const salio = visita.estado === "Salió";
+
+              return (
                 <div
                   key={visita.id}
-                  className="p-4 border border-slate-100 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white hover:border-slate-300 hover:shadow-sm transition-all"
+                  className="py-3 flex items-center justify-between gap-4"
                 >
                   <div>
-                    <div className="flex items-center gap-3 mb-1">
-                      <h4 className="font-bold text-slate-800">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm text-slate-800">
                         {visita.nombre}
-                      </h4>
+                      </span>
                       <span
-                        className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${getEstadoBadge(visita.estado)}`}
+                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                          enConjunto
+                            ? "bg-emerald-50 text-emerald-700"
+                            : salio
+                              ? "bg-slate-100 text-slate-600"
+                              : "bg-indigo-50 text-indigo-700"
+                        }`}
                       >
-                        {getEstadoIcon(visita.estado)} {visita.estado}
+                        {visita.estado || "Programada"}
                       </span>
                     </div>
-                    <p className="text-sm text-slate-500 font-medium">
+                    <p className="text-xs text-slate-500 mt-0.5">
                       {visita.tipo}
                     </p>
-                    <div className="flex items-center gap-1.5 mt-2 text-xs text-slate-400 font-semibold">
-                      <Clock size={14} />{" "}
-                      {visita.estado === "Programada"
-                        ? "Llegada estimada:"
-                        : "Registro:"}{" "}
-                      {visita.fecha}
-                    </div>
+                    <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                      <Clock size={12} />
+                      <span>
+                        Llegada estimada: {formatearFecha(visita.fechaIngreso)}
+                      </span>
+                    </p>
                   </div>
-
-                  <button
-                    onClick={() => handleEliminar(visita.id)}
-                    className="text-slate-400 hover:text-rose-500 transition-colors self-start sm:self-center p-2 hover:bg-rose-50 rounded-lg"
-                    title="Eliminar autorización"
-                  >
-                    <Trash2 size={18} />
-                  </button>
                 </div>
-              ))
-            )}
+              );
+            })}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

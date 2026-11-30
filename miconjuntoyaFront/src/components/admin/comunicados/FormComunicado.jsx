@@ -11,10 +11,8 @@ export default function FormComunicado({ onPublicar }) {
     if (!titulo.trim() || !mensaje.trim()) return;
 
     onPublicar({
-      id: Date.now(),
       titulo,
       mensaje,
-      fecha: "Hace un momento",
       prioridad,
     });
 

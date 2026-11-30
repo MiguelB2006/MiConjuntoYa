@@ -1,151 +1,213 @@
-import {
-  X,
-  User,
-  Calendar,
-  MessageSquare,
-  CheckCircle,
-  Clock,
-} from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { X, Clock, CheckCircle2 } from "lucide-react";
+
+const API_PQRS = "http://localhost:8080/api/pqrs";
 
 export default function ModalAtenderPQRS({
   pqrs,
   onClose,
   onActualizarEstado,
+  onActualizado,
 }) {
   const [respuestaAdmin, setRespuestaAdmin] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    setError(null);
+    setGuardando(false);
+    setRespuestaAdmin(pqrs?.respuesta || "");
+  }, [pqrs]);
 
   if (!pqrs) return null;
+
+  const cambiarEstado = async (nuevoEstado) => {
+    if (!pqrs.id || guardando) return;
+    setGuardando(true);
+    setError(null);
+
+    try {
+      const payload = {
+        estado: nuevoEstado,
+        ...(respuestaAdmin.trim() ? { respuesta: respuestaAdmin.trim() } : {}),
+      };
+
+      const res = await fetch(`${API_PQRS}/${pqrs.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(
+          errData.message || `No se pudo actualizar la PQR (${res.status}).`,
+        );
+      }
+
+      if (typeof onActualizarEstado === "function") {
+        await onActualizarEstado(pqrs.id, nuevoEstado, respuestaAdmin.trim());
+      } else if (typeof onActualizado === "function") {
+        await onActualizado();
+      }
+
+      if (typeof onClose === "function") {
+        onClose();
+      }
+    } catch (err) {
+      console.error("Error actualizando PQR:", err);
+      setError(err.message || "Error al actualizar la PQR.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const handleCerrar = () => {
+    setGuardando(false);
+    setError(null);
+    if (typeof onClose === "function") {
+      onClose();
+    }
+  };
 
   const getEstadoBadge = (estado) => {
     switch (estado) {
       case "Pendiente":
         return "bg-amber-100 text-amber-700 border-amber-200";
+      case "En revision":
       case "En revisión":
         return "bg-indigo-100 text-indigo-700 border-indigo-200";
       case "Resuelto":
         return "bg-emerald-100 text-emerald-700 border-emerald-200";
       default:
-        return "bg-slate-100 text-slate-600";
+        return "bg-slate-100 text-slate-600 border-slate-200";
     }
   };
 
+  const nombreResidente = pqrs.residente || pqrs.usuario?.nombre || "Residente";
+
+  const torreTexto = pqrs.torre ?? pqrs.usuario?.torre;
+  const aptoTexto = pqrs.apto ?? pqrs.usuario?.apartamento;
+
+  const ubicacionResidente = [
+    torreTexto ? `Torre ${torreTexto}` : null,
+    aptoTexto ? `Apto ${aptoTexto}` : null,
+  ]
+    .filter(Boolean)
+    .join(" - ");
+
+  const fechaRadicacion = pqrs.fecha || pqrs.fechaCreacion || "Sin fecha";
+  const estadoActual = pqrs.estado || "Pendiente";
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm transition-all">
-      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header del Modal */}
-        <div className="flex items-center justify-between p-5 border-b border-slate-100 bg-slate-50">
+    <div
+      className="fixed inset-0 z-999 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+      onClick={handleCerrar}
+    >
+      <div
+        className="relative z-10 w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl border border-slate-100 space-y-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4">
           <div>
-            <h3 className="font-bold text-xl text-slate-800 flex items-center gap-2">
-              Detalle de {pqrs.tipo}
+            <h3 className="text-xl font-bold text-slate-800">
+              Detalle de Queja
             </h3>
-            <p className="text-sm text-slate-500 font-medium mt-1">
-              Radicado: {pqrs.id}
-            </p>
+            <p className="text-xs text-slate-400 mt-0.5">Radicado: {pqrs.id}</p>
           </div>
           <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-colors shrink-0"
+            type="button"
+            onClick={handleCerrar}
+            aria-label="Cerrar modal"
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           >
-            <X size={24} />
+            <X size={20} />
           </button>
         </div>
 
-        {/* Cuerpo del Modal con scroll */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1">
-          {/* Info del Residente */}
-          <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
-                <User size={20} />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-                  Residente
-                </p>
-                <p className="font-bold text-slate-800">{pqrs.residente}</p>
-                <p className="text-sm text-slate-600">
-                  Torre {pqrs.torre} - Apto {pqrs.apto}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
-                <Calendar size={20} />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">
-                  Fecha de Radicación
-                </p>
-                <p className="font-bold text-slate-800">{pqrs.fecha}</p>
-                <span
-                  className={`mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold border inline-block ${getEstadoBadge(pqrs.estado)}`}
-                >
-                  {pqrs.estado}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Detalle del Mensaje */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl bg-slate-50 border border-slate-200/70 p-4">
           <div>
-            <h4 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
-              <MessageSquare size={16} className="text-blue-500" /> Asunto:{" "}
-              {pqrs.asunto}
-            </h4>
-            <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 text-slate-700 text-sm leading-relaxed">
-              {pqrs.descripcion}
-            </div>
+            <p className="text-[11px] font-bold uppercase text-slate-400">
+              Residente
+            </p>
+            <p className="text-sm font-semibold text-slate-800 mt-0.5">
+              {nombreResidente}
+            </p>
+            <p className="text-xs text-slate-500">
+              {ubicacionResidente || "Torre - Apto"}
+            </p>
           </div>
 
-          {/* Zona de Respuesta del Administrador */}
-          <div className="border-t border-slate-100 pt-6">
-            <label className="block text-sm font-bold text-slate-700 mb-2">
-              Gestión y Respuesta (Opcional)
-            </label>
-            <textarea
-              rows="3"
-              placeholder="Escribe aquí las acciones tomadas o la respuesta al residente..."
-              className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-sm resize-none"
-              value={respuestaAdmin}
-              onChange={(e) => setRespuestaAdmin(e.target.value)}
-            ></textarea>
+          <div>
+            <p className="text-[11px] font-bold uppercase text-slate-400">
+              Fecha de Radicación
+            </p>
+            <p className="text-xs text-slate-600 mt-0.5">{fechaRadicacion}</p>
+            <span
+              className={`inline-block mt-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${getEstadoBadge(estadoActual)}`}
+            >
+              {estadoActual}
+            </span>
           </div>
         </div>
 
-        {/* Footer de Acciones Dinámicas */}
-        <div className="p-5 border-t border-slate-100 flex flex-col sm:flex-row justify-between gap-3 bg-slate-50">
+        <div className="space-y-2">
+          <p className="text-sm font-bold text-slate-800">
+            Asunto: {pqrs.asunto}
+          </p>
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-sm text-slate-700">
+            {pqrs.descripcion}
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-700 mb-1.5">
+            Gestión y Respuesta (Opcional)
+          </label>
+          <textarea
+            rows={3}
+            value={respuestaAdmin}
+            onChange={(e) => setRespuestaAdmin(e.target.value)}
+            placeholder="Escribe aquí las acciones tomadas o la respuesta al residente..."
+            className="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+
+        {error && (
+          <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-medium text-rose-700">
+            {error}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
           <button
-            onClick={onClose}
-            className="px-5 py-2.5 text-slate-600 font-bold hover:bg-slate-200 rounded-xl transition-colors order-2 sm:order-1"
+            type="button"
+            onClick={handleCerrar}
+            className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             Cerrar
           </button>
 
-          <div className="flex flex-col sm:flex-row gap-3 order-1 sm:order-2">
-            {pqrs.estado === "Pendiente" && (
-              <button
-                onClick={() => {
-                  onActualizarEstado(pqrs.id, "En revisión");
-                  setRespuestaAdmin("");
-                }}
-                className="flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-bold rounded-xl transition-colors"
-              >
-                <Clock size={18} /> Marcar en Revisión
-              </button>
-            )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={guardando}
+              onClick={() => cambiarEstado("En revision")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <Clock size={16} />
+              <span>Marcar en Revisión</span>
+            </button>
 
-            {pqrs.estado !== "Resuelto" && (
-              <button
-                onClick={() => {
-                  onActualizarEstado(pqrs.id, "Resuelto");
-                  setRespuestaAdmin("");
-                }}
-                className="flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl transition-all shadow-sm"
-              >
-                <CheckCircle size={18} /> Resolver Caso
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={guardando}
+              onClick={() => cambiarEstado("Resuelto")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <CheckCircle2 size={16} />
+              <span>Resolver Caso</span>
+            </button>
           </div>
         </div>
       </div>
