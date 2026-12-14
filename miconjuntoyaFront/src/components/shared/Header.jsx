@@ -7,11 +7,19 @@ import {
   MessageSquare,
   Package,
   ShieldCheck,
+  LogOut,
 } from "lucide-react";
 import pqrsService from "../../services/pqrsService.jsx";
 import { alertaService } from "../../services/alertaService.jsx";
 
-export default function Header({ menuAbierto, setMenuAbierto }) {
+export default function Header({
+  menuAbierto,
+  setMenuAbierto,
+  adminUsuario,
+  residenteUsuario,
+  onCerrarSesionAdmin,
+  onCerrarSesionResidente,
+}) {
   const location = useLocation();
   const [menuNotificaciones, setMenuNotificaciones] = useState(false);
   const [menuPerfil, setMenuPerfil] = useState(false);
@@ -20,6 +28,7 @@ export default function Header({ menuAbierto, setMenuAbierto }) {
 
   const contenedorRef = useRef(null);
   const esPanelResidente = location.pathname.startsWith("/residente");
+  const usuarioActivo = esPanelResidente ? residenteUsuario : adminUsuario;
 
   useEffect(() => {
     function manejarClicFuera(e) {
@@ -100,6 +109,17 @@ export default function Header({ menuAbierto, setMenuAbierto }) {
   const togglePerfil = () => {
     setMenuPerfil((prev) => !prev);
     setMenuNotificaciones(false);
+  };
+
+  const handleCerrarSesion = () => {
+    setMenuPerfil(false);
+    if (esPanelResidente) {
+      if (typeof onCerrarSesionResidente === "function") {
+        onCerrarSesionResidente();
+      }
+    } else if (typeof onCerrarSesionAdmin === "function") {
+      onCerrarSesionAdmin();
+    }
   };
 
   return (
@@ -205,8 +225,8 @@ export default function Header({ menuAbierto, setMenuAbierto }) {
                     {esPanelResidente ? "Residente" : "Administrador"}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  MiConjuntoYa · Sesión activa
+                <p className="text-xs text-slate-500 mt-1 truncate">
+                  {usuarioActivo?.nombre || "MiConjuntoYa · Sesión activa"}
                 </p>
               </div>
 
@@ -220,6 +240,15 @@ export default function Header({ menuAbierto, setMenuAbierto }) {
                     ? "Cambiar a Panel Administrador"
                     : "Cambiar a Panel Residente"}
                 </Link>
+
+                <button
+                  type="button"
+                  onClick={handleCerrarSesion}
+                  className="w-full flex items-center gap-2 text-left px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
+                >
+                  <LogOut size={14} />
+                  <span>Cerrar sesión</span>
+                </button>
               </div>
             </div>
           )}
